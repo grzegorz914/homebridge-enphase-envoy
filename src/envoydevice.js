@@ -1191,9 +1191,9 @@ class EnvoyDevice extends EventEmitter {
                             for (const { type, value, label, unit = '', postfix = '' } of characteristics) {
                                 if (!this.functions.isValidValue(value)) continue;
 
-                                service.getCharacteristic(type)
+                                service.getCharacteristic(type).updateValue(value)
                                     .onGet(async () => {
-                                        const currentValue = value;
+                                        const currentValue = service.getCharacteristic(type).value ?? value;
                                         if (this.logInfo) this.emit('info', `Envoy: ${envoySerialNumber}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                         return currentValue;
                                     });
@@ -1221,9 +1221,9 @@ class EnvoyDevice extends EventEmitter {
                                     for (const { type, value, label, unit = '', postfix = '' } of Characteristics1) {
                                         if (!this.functions.isValidValue(value)) continue;
 
-                                        networkInterfaceService.getCharacteristic(type)
+                                        networkInterfaceService.getCharacteristic(type).updateValue(value)
                                             .onGet(async () => {
-                                                const currentValue = value;
+                                                const currentValue = networkInterfaceService.getCharacteristic(type).value ?? value;
                                                 if (this.logInfo) this.emit('info', `Network Interface ${interfaceType}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                                 return currentValue;
                                             });
@@ -1253,9 +1253,9 @@ class EnvoyDevice extends EventEmitter {
                                     for (const { type, value, label, unit = '', postfix = '' } of wirelessCharacteristics) {
                                         if (!this.functions.isValidValue(value)) continue;
 
-                                        wirelessService.getCharacteristic(type)
+                                        wirelessService.getCharacteristic(type).updateValue(value)
                                             .onGet(async () => {
-                                                const currentValue = value;
+                                                const currentValue = wirelessService.getCharacteristic(type).value ?? value;
                                                 if (this.logInfo) this.emit('info', `Wireless connection: ${connectionType}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                                 return currentValue;
                                             });
@@ -1306,9 +1306,9 @@ class EnvoyDevice extends EventEmitter {
                                 for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                     if (!this.functions.isValidValue(value)) continue;
 
-                                    service.getCharacteristic(type)
+                                    service.getCharacteristic(type).updateValue(value)
                                         .onGet(async () => {
-                                            const currentValue = value;
+                                            const currentValue = service.getCharacteristic(type).value ?? value;
                                             if (this.logInfo) this.emit('info', `${serviceName}: ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                             return currentValue;
                                         });
@@ -1370,9 +1370,9 @@ class EnvoyDevice extends EventEmitter {
                                 for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                     if (!this.functions.isValidValue(value)) continue;
 
-                                    service.getCharacteristic(type)
+                                    service.getCharacteristic(type).updateValue(value)
                                         .onGet(async () => {
-                                            const currentValue = value;
+                                            const currentValue = service.getCharacteristic(type).value ?? value;
                                             if (this.logInfo) this.emit('info', `Microinverter: ${serialNumber}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                             return currentValue;
                                         });
@@ -1428,9 +1428,9 @@ class EnvoyDevice extends EventEmitter {
                                 for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                     if (!this.functions.isValidValue(value)) continue;
 
-                                    service.getCharacteristic(type)
+                                    service.getCharacteristic(type).updateValue(value)
                                         .onGet(async () => {
-                                            const currentValue = value;
+                                            const currentValue = service.getCharacteristic(type).value ?? value;
                                             if (this.logInfo) this.emit('info', `Q-Relay: ${serialNumber}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                             return currentValue;
                                         });
@@ -1496,9 +1496,9 @@ class EnvoyDevice extends EventEmitter {
                                     for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                         if (!this.functions.isValidValue(value)) continue;
 
-                                        controlService.getCharacteristic(type)
+                                        controlService.getCharacteristic(type).updateValue(value)
                                             .onGet(async () => {
-                                                const currentValue = value;
+                                                const currentValue = controlService.getCharacteristic(type).value ?? value;
                                                 if (this.logInfo) this.emit('info', `${acBatterieName}: ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                                 return currentValue;
                                             });
@@ -1527,9 +1527,9 @@ class EnvoyDevice extends EventEmitter {
                                 for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                     if (!this.functions.isValidValue(value)) continue;
 
-                                    service.getCharacteristic(type)
+                                    service.getCharacteristic(type).updateValue(value)
                                         .onGet(async () => {
-                                            const currentValue = value;
+                                            const currentValue = service.getCharacteristic(type).value ?? value;
                                             if (this.logInfo) this.emit('info', `${acBatterieName}: ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                             return currentValue;
                                         });
@@ -1567,9 +1567,9 @@ class EnvoyDevice extends EventEmitter {
                                     for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                         if (!this.functions.isValidValue(value)) continue;
 
-                                        controlService.getCharacteristic(type)
+                                        controlService.getCharacteristic(type).updateValue(value)
                                             .onGet(async () => {
-                                                const currentValue = value;
+                                                const currentValue = controlService.getCharacteristic(type).value ?? value;
                                                 if (this.logInfo) this.emit('info', `${acBatterieName} ${serialNumber}: ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                                 return currentValue;
                                             });
@@ -1615,9 +1615,9 @@ class EnvoyDevice extends EventEmitter {
                                 for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                     if (!this.functions.isValidValue(value)) continue;
 
-                                    service.getCharacteristic(type)
+                                    service.getCharacteristic(type).updateValue(value)
                                         .onGet(async () => {
-                                            const currentValue = value;
+                                            const currentValue = service.getCharacteristic(type).value ?? value;
                                             if (this.logInfo) this.emit('info', `${acBatterieName}: ${serialNumber}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                             return currentValue;
                                         });
@@ -1668,9 +1668,9 @@ class EnvoyDevice extends EventEmitter {
                                 for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                     if (!this.functions.isValidValue(value)) continue;
 
-                                    service.getCharacteristic(type)
+                                    service.getCharacteristic(type).updateValue(value)
                                         .onGet(async () => {
-                                            const currentValue = value;
+                                            const currentValue = service.getCharacteristic(type).value ?? value;
                                             if (this.logInfo) this.emit('info', `${measurementType}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                             return currentValue;
                                         });
@@ -1972,9 +1972,9 @@ class EnvoyDevice extends EventEmitter {
                                 for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                     if (!this.functions.isValidValue(value)) continue;
 
-                                    service.getCharacteristic(type)
+                                    service.getCharacteristic(type).updateValue(value)
                                         .onGet(async () => {
-                                            const currentValue = value;
+                                            const currentValue = service.getCharacteristic(type).value ?? value;
                                             if (this.logInfo) this.emit('info', `Ensemble Summary, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                             return currentValue;
                                         });
@@ -2017,9 +2017,9 @@ class EnvoyDevice extends EventEmitter {
                                     for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                         if (!this.functions.isValidValue(value)) continue;
 
-                                        service.getCharacteristic(type)
+                                        service.getCharacteristic(type).updateValue(value)
                                             .onGet(async () => {
-                                                const currentValue = value;
+                                                const currentValue = service.getCharacteristic(type).value ?? value;
                                                 if (this.logInfo) this.emit('info', `Ensemble: ${serialNumber}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                                 return currentValue;
                                             });
@@ -2255,9 +2255,9 @@ class EnvoyDevice extends EventEmitter {
                                     for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                         if (!this.functions.isValidValue(value)) continue;
 
-                                        service.getCharacteristic(type)
+                                        service.getCharacteristic(type).updateValue(value)
                                             .onGet(async () => {
-                                                const currentValue = value;
+                                                const currentValue = service.getCharacteristic(type).value ?? value;
                                                 if (this.logInfo) this.emit('info', `${enchargeName}: ${serialNumber}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                                 return currentValue;
                                             });
@@ -2485,9 +2485,9 @@ class EnvoyDevice extends EventEmitter {
                                     for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                         if (!this.functions.isValidValue(value)) continue;
 
-                                        service.getCharacteristic(type)
+                                        service.getCharacteristic(type).updateValue(value)
                                             .onGet(async () => {
-                                                const currentValue = value;
+                                                const currentValue = service.getCharacteristic(type).value ?? value;
                                                 if (this.logInfo) this.emit('info', `Enpower: ${serialNumber}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                                 return currentValue;
                                             });
@@ -2681,9 +2681,9 @@ class EnvoyDevice extends EventEmitter {
                                     for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                         if (!this.functions.isValidValue(value)) continue;
 
-                                        service.getCharacteristic(type)
+                                        service.getCharacteristic(type).updateValue(value)
                                             .onGet(async () => {
-                                                const currentValue = value;
+                                                const currentValue = service.getCharacteristic(type).value ?? value;
                                                 if (this.logInfo) this.emit('info', `Collar: ${serialNumber}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                                 return currentValue;
                                             });
@@ -2716,9 +2716,9 @@ class EnvoyDevice extends EventEmitter {
                                     for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                         if (!this.functions.isValidValue(value)) continue;
 
-                                        service.getCharacteristic(type)
+                                        service.getCharacteristic(type).updateValue(value)
                                             .onGet(async () => {
-                                                const currentValue = value;
+                                                const currentValue = service.getCharacteristic(type).value ?? value;
                                                 if (this.logInfo) this.emit('info', `C6 Combiner Controller: ${serialNumber}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                                 return currentValue;
                                             });
@@ -2750,9 +2750,9 @@ class EnvoyDevice extends EventEmitter {
                                     for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                         if (!this.functions.isValidValue(value)) continue;
 
-                                        service.getCharacteristic(type)
+                                        service.getCharacteristic(type).updateValue(value)
                                             .onGet(async () => {
-                                                const currentValue = value;
+                                                const currentValue = service.getCharacteristic(type).value ?? value;
                                                 if (this.logInfo) this.emit('info', `C6 Rgm: ${serialNumber}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                                 return currentValue;
                                             });
@@ -2789,9 +2789,9 @@ class EnvoyDevice extends EventEmitter {
                                 for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                     if (!this.functions.isValidValue(value)) continue;
 
-                                    service.getCharacteristic(type)
+                                    service.getCharacteristic(type).updateValue(value)
                                         .onGet(async () => {
-                                            const currentValue = value;
+                                            const currentValue = service.getCharacteristic(type).value ?? value;
                                             if (this.logInfo) this.emit('info', `Generator: ${generatorType},  ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                             return currentValue;
                                         });
@@ -2965,9 +2965,9 @@ class EnvoyDevice extends EventEmitter {
                                 for (const { type, label, value, unit = '', postfix = '' } of characteristics) {
                                     if (!this.functions.isValidValue(value)) continue;
 
-                                    service.getCharacteristic(type)
+                                    service.getCharacteristic(type).updateValue(value)
                                         .onGet(async () => {
-                                            const currentValue = value;
+                                            const currentValue = service.getCharacteristic(type).value ?? value;
                                             if (this.logInfo) this.emit('info', `Live Data: ${liveDataType}, ${label}: ${unit !== '' ? `${currentValue} ${unit}` : postfix !== '' ? `${postfix}` : `${currentValue}`}`);
                                             return currentValue;
                                         });
@@ -3041,9 +3041,9 @@ class EnvoyDevice extends EventEmitter {
                             for (const { type, label, value, unit = '' } of characteristics) {
                                 if (!this.functions.isValidValue(value)) continue;
 
-                                energyMeterService.getCharacteristic(type)
+                                energyMeterService.getCharacteristic(type).updateValue(value)
                                     .onGet(async () => {
-                                        const currentValue = value;
+                                        const currentValue = energyMeterService.getCharacteristic(type).value ?? value;
                                         if (this.logInfo) this.emit('info', `Energy Meter: ${measurementType}, ${label}: ${currentValue} ${unit}`);
                                         return currentValue;
                                     });

@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For plugin >= v10.4.0 use Homebridge UI >= v5.13.0
 - after update to v10.0.0 and above the accessory and bridge need to be removed from the homebridge / Home.app and added again
 
+## [10.8.6] - (04.12.2026)
+
+### Changes
+
+- fixed: the characteristics return the current value when a client reads them (Home app, GET /accessories, Prometheus exporter), before they returned the value from the start of the plugin and overwrote the fresh one
+- thanks @technobiff for the report and the analysis
+
 ## [10.8.5] - (18.11.2026)
 
 ### Changes
