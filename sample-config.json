@@ -29,7 +29,7 @@
                     "envoyToken": "",
                     "envoyTokenInstaller": false,
                     "energyMeter": false,
-                    "energyHistoryTime": 0,
+                    "energyHistoryDays": 0,
                     "energyHistoryReserveSpace": 1,
                     "lockControl": {
                         "enable": true,

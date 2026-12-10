@@ -11,6 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For plugin >= v10.4.0 use Homebridge UI >= v5.13.0
 - after update to v10.0.0 and above the accessory and bridge need to be removed from the homebridge / Home.app and added again
 
+## [10.8.8] - (10.12.2026)
+
+### Changes
+
+- energy history:
+  - the history file is read once at start and the history is kept in memory, before the whole file was read and parsed on every production refresh (every 10 s by default)
+  - a new record is appended to the file as one line, the whole file is written only when old records are removed (at most once a day), before the whole file was written every minute, with a long history this was gigabytes a day on the SD card
+  - the file format changed to one JSON array per line (values in the order `ts, prt, pr, prit, prut, pru, cnt, cn, cnit, cnut, cnu, ctt, ct, ctit, ctpt, ctp`), the old file is converted at the first start, REST and MQTT output is unchanged
+  - REST and MQTT get the history once a minute after a new record, before on every refresh
+  - added `energyHistoryDays` config option: time in days for which the history is kept, at least 2 days, `0` (default) keeps all records as before, `energyHistoryTime` in years is still read when `energyHistoryDays` is not set
+  - `energyHistoryReserveSpace` set to `0` now disables the free space check as described, before `0` was treated as `1`
+- fixed: a saved file that is a symlink (for example moved to a RAM disk) was replaced by a normal file since v10.8.7, the file the link points to is now written and the link stays
+- README, sample config and config schema updated
+
 ## [10.8.7] - (10.12.2026)
 
 ### Changes

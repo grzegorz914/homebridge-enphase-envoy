@@ -120,7 +120,7 @@ The plugin integrates Enphase Envoy solar energy monitoring systems with Homebri
 | | `lockControl.time` | number | `System Auto Lock Control` time (seconds) |
 | | `lockControl.namePrefix` | boolean | Use accessory name for prefix |
 | `energyMeter` | | boolean | Enables energy meter as a axtra accessory to display charts in EVE app |
-| `energyHistoryTime` | | number | Time in years for which energy history data is retained. `0` - no time limit, all data is saved |
+| `energyHistoryDays` | | number | Time in days for which energy history data is retained, at least `2` days are kept. `0` - no time limit, all data is saved. `energyHistoryTime` in years from before v10.8.8 is still read when this key is not set |
 | `energyHistoryReserveSpace` | | number | Minimum free disk space in `GB` to maintain. When free space falls below this value, the oldest history records are deleted to free up storage. `0` - disable |
 | `productionStateSensor` | | key | `Production State Sensor` for production state monitoring |
 | | `name` | string | Accessory name for Home app |
@@ -327,7 +327,8 @@ Path `status` response all available paths.
 
 Energy history stored every 1 minute at `:00` second and at `23:59:59` each day.
 Missing records are filled with `null` values; interval fields (`prit`, `cnit`, `ctit`) for gap records are distributed evenly across the gap when data resumes.
-Retention is controlled by `energyHistoryTime` and `energyHistoryReserveSpace` settings:
+New records are appended to the history file, the whole file is written only when old records are removed (once a day). The file can be a symlink, e.g. to a RAM disk.
+Retention is controlled by `energyHistoryDays` and `energyHistoryReserveSpace` settings. REST and MQTT get the history once a minute, after a new record:
 `ts - timestamp`, `pr - production lifetime`, `prit - production interval Wh between records (same day only, evenly distributed across gaps)`, `prt - production today`, `pru - production lifetime upload`, `prut - production today upload`, `cn - consumption net lifetime`, `cnit - net consumption interval Wh between records (same day only, evenly distributed across gaps)`, `cnt - consumption net today`, `cnu - consumption net lifetime upload`, `cnut - consumption net today upload`, `ct - consumption total lifetime`, `ctit - total consumption interval Wh between records (same day only, evenly distributed across gaps)`, `ctt - consumption total today`, `ctp - consumption total lifetime from pv`, `ctpt - consumption total today from pv`
 
 | Method | URL | Path | Response | Type |
@@ -363,7 +364,8 @@ The consumption sensors need the consumption meters (CT), the grid quality senso
 Subscribe using JSON `{ "EnchargeProfile": "savings" }`
 Energy history stored every 1 minute at `:00` second and at `23:59:59` each day.
 Missing records are filled with `null` values; interval fields (`prit`, `cnit`, `ctit`) for gap records are distributed evenly across the gap when data resumes.
-Retention is controlled by `energyHistoryTime` and `energyHistoryReserveSpace` settings:
+New records are appended to the history file, the whole file is written only when old records are removed (once a day). The file can be a symlink, e.g. to a RAM disk.
+Retention is controlled by `energyHistoryDays` and `energyHistoryReserveSpace` settings. REST and MQTT get the history once a minute, after a new record:
 `ts - timestamp`, `pr - production lifetime`, `prit - production interval Wh between records (same day only, evenly distributed across gaps)`, `prt - production today`, `pru - production lifetime upload`, `prut - production today upload`, `cn - consumption net lifetime`, `cnit - net consumption interval Wh between records (same day only, evenly distributed across gaps)`, `cnt - consumption net today`, `cnu - consumption net lifetime upload`, `cnut - consumption net today upload`, `ct - consumption total lifetime`, `ctit - total consumption interval Wh between records (same day only, evenly distributed across gaps)`, `ctt - consumption total today`, `ctp - consumption total lifetime from pv`, `ctpt - consumption total today from pv`
 
 | Method | Topic | Message | Type |

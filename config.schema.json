@@ -153,11 +153,12 @@
               "type": "boolean",
               "description": "Enables energy meter as a axtra accessory to display charts in EVE app"
             },
-            "energyHistoryTime": {
+            "energyHistoryDays": {
               "title": "Energy History Save Time",
               "type": "integer",
               "default": 0,
-              "description": "Here set the time (in years) for which the energy history data should be saved. Setting this to 0 will save all data without deleting old records (not recommended)"
+              "minimum": 0,
+              "description": "Here set the time (in days) for which the energy history data should be saved, at least 2 days are kept. Setting this to 0 will save all data without deleting old records"
             },
             "energyHistoryReserveSpace": {
               "title": "Energy History Reserve Space",
@@ -4030,7 +4031,7 @@
                           "description": "Section for enabling energy meter monitoring and management of energy history data",
                           "items": [
                             "devices[].energyMeter",
-                            "devices[].energyHistoryTime",
+                            "devices[].energyHistoryDays",
                             "devices[].energyHistoryReserveSpace"
                           ]
                         }

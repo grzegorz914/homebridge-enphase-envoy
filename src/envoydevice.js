@@ -8,11 +8,46 @@ import fakegato from 'fakegato-history';
 import { PartNumbers, ApiCodes, MetersKeyMap, MetersKeyMap1, DeviceTypeMap, LedStatus } from './constants.js';
 
 const HISTORY_KEYS = ['ts', 'prt', 'pr', 'prit', 'prut', 'pru', 'cnt', 'cn', 'cnit', 'cnut', 'cnu', 'ctt', 'ct', 'ctit', 'ctpt', 'ctp'];
-const toColumnar = (records) => {
-    const col = {};
-    for (const k of HISTORY_KEYS) col[k] = records.map(r => r?.[k] ?? null);
-    return col;
+
+// Energy history file: one record per line as a JSON array of the values in HISTORY_KEYS order,
+// so a new record is appended to the file and the whole file is written only when old records are removed
+const toLine = (record) => JSON.stringify(HISTORY_KEYS.map(k => record?.[k] ?? null));
+const fromLine = (values) => {
+    const record = {};
+    HISTORY_KEYS.forEach((k, i) => record[k] = values[i] ?? null);
+    return record;
 };
+
+// Returns the records and whether the file must be written again (old format, damaged or unfinished line)
+const parseHistory = (text) => {
+    if (!text || !text.trim()) return { records: [], rewrite: false };
+
+    // Formats before v10.8.8: one JSON document, columnar object or array of objects
+    try {
+        const whole = JSON.parse(text);
+        const isOneLine = Array.isArray(whole) && whole.length > 0 && (whole[0] === null || typeof whole[0] !== 'object');
+        if (!isOneLine) {
+            const records = whole !== null && typeof whole === 'object' ? fromColumnar(whole) : [];
+            return { records: records.filter(r => r && typeof r.ts === 'number'), rewrite: true };
+        }
+    } catch { }
+
+    const records = [];
+    let rewrite = !text.endsWith('\n');
+    for (const line of text.split('\n')) {
+        if (!line.trim()) continue;
+        try {
+            const values = JSON.parse(line);
+            if (Array.isArray(values) && typeof values[0] === 'number') {
+                records.push(fromLine(values));
+                continue;
+            }
+        } catch { }
+        rewrite = true;
+    }
+    return { records, rewrite };
+};
+
 const fromColumnar = (data) => {
     if (Array.isArray(data)) return data;
     const keys = Object.keys(data);
@@ -43,8 +78,11 @@ class EnvoyDevice extends EventEmitter {
         this.name = deviceName;
         this.displayType = device.displayType;
         this.energyMeter = device.energyMeter || false;
-        this.energyHistoryTime = device.energyHistoryTime || 0;
-        this.energyHistoryReserveSpace = device.energyHistoryReserveSpace || 1;
+        // Retention in days, energyHistoryTime in years is the setting before v10.8.8, 0 keeps all records
+        // At least 2 days are kept, the energy today is counted from the last record of yesterday
+        const energyHistoryDays = device.energyHistoryDays ?? (device.energyHistoryTime || 0) * 365;
+        this.energyHistoryDays = energyHistoryDays > 0 ? Math.max(2, energyHistoryDays) : 0;
+        this.energyHistoryReserveSpace = device.energyHistoryReserveSpace ?? 1;
 
         this.lockControl = device.lockControl?.enable || false;
         this.lockControlPrefix = device.lockControl?.prefix || false;
@@ -388,7 +426,9 @@ class EnvoyDevice extends EventEmitter {
         this.envoyIdFile = envoyIdFile;
         this.envoyTokenFile = envoyTokenFile;
         this.energyLifetimeHistoryFile = energyLifetimeHistoryFile;
-        this.savedHistory = false;
+        this.energyHistory = null;
+        this.energyHistoryLoading = null;
+        this.energyHistorySaved = 0;
 
         //fakegato
         this.fakegatoHistory = fakegato(api);
@@ -3078,6 +3118,44 @@ class EnvoyDevice extends EventEmitter {
 
     // Start
     // MQTT connected, at start when the broker was not running yet or after a restart of the broker
+    // The history is read from the file once and then kept in memory
+    async loadEnergyHistory() {
+        if (this.energyHistory) return this.energyHistory;
+
+        this.energyHistoryLoading ??= (async () => {
+            try {
+                const text = await this.functions.readData(this.energyLifetimeHistoryFile) ?? '';
+                const { records, rewrite } = parseHistory(text);
+                this.energyHistory = records;
+                this.energyHistorySaved = rewrite ? -1 : records.length;
+                if (this.restFulConnected) this.restFul1.update('energyhistory', this.energyHistory);
+            } finally {
+                this.energyHistoryLoading = null;
+            }
+        })();
+
+        await this.energyHistoryLoading;
+        return this.energyHistory;
+    }
+
+    // New records are appended, the whole file is written after old records were removed or changed
+    async writeEnergyHistory(history, rewrite) {
+        try {
+            if (rewrite || this.energyHistorySaved < 0 || this.energyHistorySaved > history.length) {
+                const text = history.length > 0 ? `${history.map(toLine).join('\n')}\n` : '';
+                await this.functions.saveData(this.energyLifetimeHistoryFile, text, false);
+            } else if (history.length > this.energyHistorySaved) {
+                const text = `${history.slice(this.energyHistorySaved).map(toLine).join('\n')}\n`;
+                await this.functions.appendData(this.energyLifetimeHistoryFile, text);
+            }
+            this.energyHistorySaved = history.length;
+        } catch (error) {
+            // The file may hold a part of the records now, the next save writes the whole file
+            this.energyHistorySaved = -1;
+            throw error;
+        }
+    }
+
     async mqttOnline() {
         this.mqttConnected = true;
         this.ha?.reset();
@@ -3912,8 +3990,8 @@ class EnvoyDevice extends EventEmitter {
                     let energyHistory = [];
 
                     try {
-                        energyHistory = fromColumnar(await this.functions.readData(this.energyLifetimeHistoryFile, true) || []);
-                        if (Array.isArray(energyHistory) && energyHistory.length > 0) {
+                        energyHistory = await this.loadEnergyHistory();
+                        if (energyHistory.length > 0) {
 
                             const now = new Date();
 
@@ -3935,9 +4013,12 @@ class EnvoyDevice extends EventEmitter {
                             let yesterdaySnapshot = null;
                             let todaySnapshot = null;
 
-                            for (const item of energyHistory) {
+                            // Records are in time order, only yesterday and today are needed
+                            for (let i = energyHistory.length - 1; i >= 0; i--) {
+                                const item = energyHistory[i];
 
                                 if (!item || typeof item.ts !== 'number') continue;
+                                if (item.ts < yesterdayStartUnix) break;
 
                                 // OSTATNI z wczoraj (max ts)
                                 if (item.ts >= yesterdayStartUnix && item.ts <= yesterdayEndUnix) {
@@ -4279,11 +4360,14 @@ class EnvoyDevice extends EventEmitter {
                             const needsMinuteSave = minuteTs > (this._lastSavedMinuteTs ?? 0);
                             const needsEndOfDaySave = nowUnix >= endOfDayTs && this._lastSavedEndOfDayDate !== todayStr;
 
-                            if ((needsMinuteSave || needsEndOfDaySave) && !this._saving) {
+                            if ((needsMinuteSave || needsEndOfDaySave) && this.energyHistory && !this._saving) {
 
                                 this._saving = true;
 
                                 try {
+
+                                    // Records already in the file are changed or removed, so the whole file has to be written
+                                    let rewrite = false;
 
                                     const lastRealRecord = energyHistory.reduce((last, item) => item?.pr != null ? item : last, null);
 
@@ -4329,7 +4413,6 @@ class EnvoyDevice extends EventEmitter {
                                     if (lastTs > 0) {
 
                                         const effectiveLastTs = lastTs;
-                                        const existingTs = new Set(energyHistory.map(item => item?.ts).filter(t => t != null));
                                         const expectedTs = new Set();
 
                                         const firstMinute = Math.floor(effectiveLastTs / 60) * 60 + 60;
@@ -4350,12 +4433,10 @@ class EnvoyDevice extends EventEmitter {
                                             }
                                         }
 
+                                        // Every expected timestamp is later than the last record, so none of them is in the history yet
                                         for (const ts of [...expectedTs].sort((a, b) => a - b)) {
-                                            if (!existingTs.has(ts)) {
-                                                const isActual = (ts === minuteTs && needsMinuteSave) || (ts === endOfDayTs && needsEndOfDaySave);
-                                                energyHistory.push(isActual ? makeRecord(ts) : nullRecord(ts));
-                                                existingTs.add(ts);
-                                            }
+                                            const isActual = (ts === minuteTs && needsMinuteSave) || (ts === endOfDayTs && needsEndOfDaySave);
+                                            energyHistory.push(isActual ? makeRecord(ts) : nullRecord(ts));
                                         }
 
                                     } else {
@@ -4382,6 +4463,7 @@ class EnvoyDevice extends EventEmitter {
                                         const cnitSlot = r3(rec.cnit / slots);
                                         const ctitSlot = r3(rec.ctit / slots);
 
+                                        if (gapIndices[0] < this.energyHistorySaved) rewrite = true;
                                         for (const idx of gapIndices) {
                                             energyHistory[idx].prit = pritSlot;
                                             energyHistory[idx].cnit = cnitSlot;
@@ -4395,13 +4477,19 @@ class EnvoyDevice extends EventEmitter {
                                     if (needsMinuteSave) this._lastSavedMinuteTs = minuteTs;
                                     if (needsEndOfDaySave) this._lastSavedEndOfDayDate = todayStr;
 
-                                    if (this.energyHistoryTime > 0) {
-                                        const cutoff = nowUnix - this.energyHistoryTime * 31536000;
-                                        energyHistory = energyHistory.filter(item =>
-                                            item &&
-                                            typeof item.ts === 'number' &&
-                                            item.ts >= cutoff
-                                        );
+                                    // Old records are removed once a day, when the oldest one is more than a day over the limit
+                                    if (this.energyHistoryDays > 0) {
+                                        const cutoff = nowUnix - this.energyHistoryDays * 86400;
+                                        const oldestTs = energyHistory[0]?.ts;
+                                        if (typeof oldestTs !== 'number' || oldestTs < cutoff - 86400) {
+                                            const lengthBefore = energyHistory.length;
+                                            energyHistory = energyHistory.filter(item =>
+                                                item &&
+                                                typeof item.ts === 'number' &&
+                                                item.ts >= cutoff
+                                            );
+                                            if (energyHistory.length !== lengthBefore) rewrite = true;
+                                        }
                                     }
 
                                     if (this.energyHistoryReserveSpace > 0 && energyHistory.length > 1) {
@@ -4423,6 +4511,7 @@ class EnvoyDevice extends EventEmitter {
 
                                                 if (toRemove > 0) {
                                                     energyHistory.splice(0, toRemove);
+                                                    rewrite = true;
                                                     if (this.logWarn) this.emit('warn', `Energy history pruned ${toRemove} oldest records (free: ${freeGB.toFixed(2)} GB < reserve: ${this.energyHistoryReserveSpace} GB)`);
                                                 } else if (this.logWarn) {
                                                     this.emit('warn', `Energy history low disk space (free: ${freeGB.toFixed(2)} GB < reserve: ${this.energyHistoryReserveSpace} GB) but no prunable records remain outside yesterday/today`);
@@ -4433,7 +4522,12 @@ class EnvoyDevice extends EventEmitter {
                                         }
                                     }
 
-                                    await this.functions.saveData(this.energyLifetimeHistoryFile, JSON.stringify(toColumnar(energyHistory)), false);
+                                    this.energyHistory = energyHistory;
+                                    await this.writeEnergyHistory(energyHistory, rewrite);
+
+                                    // The history is sent once a minute, after a new record
+                                    if (this.restFulConnected) this.restFul1.update('energyhistory', energyHistory);
+                                    if (this.mqttConnected) this.mqtt1.emit('publish', 'Energy History', energyHistory);
 
                                 } catch (error) {
 
@@ -4449,9 +4543,7 @@ class EnvoyDevice extends EventEmitter {
                         }
 
                         if (this.restFulConnected) this.restFul1.update('powerandenergydata', this.pv.powerAndEnergyData);
-                        if (this.restFulConnected) this.restFul1.update('energyhistory', energyHistory);
                         if (this.mqttConnected) this.mqtt1.emit('publish', 'Power And Energy Data', this.pv.powerAndEnergyData);
-                        if (this.mqttConnected) this.mqtt1.emit('publish', 'Energy History', energyHistory);
                         await this.haPublish();
                     } catch (error) {
                         throw new Error(`Update power and energy data error: ${error.message || error}`);
