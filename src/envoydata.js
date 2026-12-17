@@ -8,6 +8,14 @@ import ImpulseGenerator from './impulsegenerator.js';
 import Functions from './functions.js';
 import { ApiUrls, PartNumbers, Authorization, ApiCodes, MetersKeyMap } from './constants.js';
 
+// Failed token requests per Envoy, kept when the device start is retried with new instances
+// Enlighten limits the logins and the active sessions of an account, so a failed request is not repeated at once
+const tokenRetries = new Map();
+const TOKEN_RETRY_TIME = 120;
+
+// Enlighten session of a login whose token request failed, the next try uses it instead of a new login
+const tokenSessions = new Map();
+
 class EnvoyData extends EventEmitter {
     constructor(url, device, envoyIdFile, envoyTokenFile, restFulEnabled, mqttEnabled) {
         super();
@@ -662,9 +670,25 @@ class EnvoyData extends EventEmitter {
             }
 
             if (!tokenExist) {
+                const retryAt = tokenRetries.get(this.url) ?? 0;
+                if (now < retryAt) {
+                    if (this.logDebug) this.emit('debug', `Token request waits ${retryAt - now} seconds after a failed request`);
+                    return null;
+                }
+
                 if (this.logWarn) this.emit('warn', 'Token not exist, requesting new');
-                await this.delayBeforeRetry?.() ?? new Promise(resolve => setTimeout(resolve, 30000));
-                const gotToken = await this.getToken();
+                let gotToken = null;
+                try {
+                    gotToken = await this.getToken();
+                } finally {
+                    if (gotToken) {
+                        tokenRetries.delete(this.url);
+                    } else {
+                        // The next request waits 2 minutes, as the retry of the device start
+                        tokenRetries.set(this.url, Math.floor(Date.now() / 1000) + TOKEN_RETRY_TIME);
+                        if (this.logWarn) this.emit('warn', `Token request failed, next request in ${TOKEN_RETRY_TIME / 60} min`);
+                    }
+                }
                 if (!gotToken) return null;
             }
 
@@ -702,8 +726,14 @@ class EnvoyData extends EventEmitter {
                 .on('warn', warn => this.emit('warn', warn))
                 .on('error', error => this.emit('error', error));
 
-            // Attempt to refresh token
-            const tokenData = await envoyToken.refreshToken();
+            // Attempt to refresh token, with the session of a previous login when its token request failed
+            let tokenData = null;
+            try {
+                tokenData = await envoyToken.refreshToken(tokenSessions.get(this.url));
+            } finally {
+                if (tokenData?.token || !envoyToken.cookie) tokenSessions.delete(this.url);
+                else tokenSessions.set(this.url, envoyToken.cookie);
+            }
 
             if (!tokenData || !tokenData.token) {
                 if (this.logWarn) this.emit('warn', 'Token request returned empty or invalid');

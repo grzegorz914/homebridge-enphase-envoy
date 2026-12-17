@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For plugin >= v10.4.0 use Homebridge UI >= v5.13.0
 - after update to v10.0.0 and above the accessory and bridge need to be removed from the homebridge / Home.app and added again
 
+## [10.8.9] - (17.12.2026)
+
+### Changes
+
+- fixed: after a failed token request the plugin logged in to Enlighten again on every data refresh (every few seconds), so an outage of the Enlighten token server opened more than a thousand sessions and Enlighten then refused every login of the account with `Too many active sessions`
+  - a failed token request now waits 2 minutes before the next one, as the retry of the device start
+  - when the login worked and only the token request failed, the next try uses the session of that login instead of a new login
+- Node.js 22.12 or newer is required, Node.js 20 is no longer supported
+- dependencies updated to the latest versions
+
 ## [10.8.8] - (10.12.2026)
 
 ### Changes

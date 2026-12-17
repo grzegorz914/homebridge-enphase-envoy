@@ -2,7 +2,7 @@
     "private": false,
     "displayName": "Enphase Envoy",
     "name": "homebridge-enphase-envoy",
-    "version": "10.8.8",
+    "version": "10.8.9",
     "description": "Homebridge plugin for Photovoltaic Energy System manufactured by Enphase.",
     "license": "MIT",
     "author": "grzegorz914",
@@ -32,14 +32,14 @@
     ],
     "engines": {
         "homebridge": "^1.8.0 || ^2.0.0",
-        "node": "^20 || ^22 || ^24 || ^25 || ^26"
+        "node": "^22.12.0 || ^24 || ^25 || ^26"
     },
     "dependencies": {
-        "mqtt": "^5.16.1",
-        "axios": "^1.21.1",
+        "axios": "^1.22.0",
         "express": "^5.3.0",
-        "fast-xml-parser": "^5.12.1",
         "fakegato-history": "^0.6.7",
+        "fast-xml-parser": "^5.12.1",
+        "mqtt": "^5.18.0",
         "node-cron": "^4.6.0"
     },
     "keywords": [

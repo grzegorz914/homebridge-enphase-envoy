@@ -46,7 +46,7 @@ To test locally in Homebridge, install with `npm install -g .` and restart Homeb
 
 ## Module System
 
-All files use native ES modules (`"type": "module"` in package.json). Use `import`/`export`, not `require`/`module.exports`. Node.js ≥20 required.
+All files use native ES modules (`"type": "module"` in package.json). Use `import`/`export`, not `require`/`module.exports`. Node.js ≥22.12 required.
 
 ## Authentication
 

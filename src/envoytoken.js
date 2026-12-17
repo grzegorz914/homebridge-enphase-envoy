@@ -11,15 +11,38 @@ class EnvoyToken extends EventEmitter {
         this.serialNumber = config.serialNumber;
         this.logWarn = config.logWarn;
         this.logError = config.logError;
+
+        // Session cookie of the last successful login, the caller keeps it when the token request fails
+        this.cookie = null;
     }
 
-    async refreshToken() {
+    // A session cookie from a previous login is used first, every new login opens one more session
+    // and Enlighten refuses logins when an account has too many active sessions
+    async refreshToken(sessionCookie = null) {
         try {
-            const cookie = await this.loginToEnlighten();
-            if (!cookie) return null;
+            let tokenData = null;
 
-            const tokenData = await this.getToken(cookie);
-            if (!tokenData) return null;
+            if (sessionCookie) {
+                this.cookie = sessionCookie;
+                try {
+                    tokenData = await this.getToken(sessionCookie);
+                } catch (error) {
+                    // Server errors keep the session for the next try, a refused session needs a new login
+                    if (error.status !== 401 && error.status !== 403) throw error;
+                }
+
+                // An expired session gets no token data (the request is redirected to the login page)
+                if (!tokenData) this.cookie = null;
+            }
+
+            if (!tokenData) {
+                const cookie = await this.loginToEnlighten();
+                if (!cookie) return null;
+                this.cookie = cookie;
+
+                tokenData = await this.getToken(cookie);
+                if (!tokenData) return null;
+            }
 
             // Determine if token is installer or user (12h = 43200 seconds)
             const installerToken = (tokenData.expires_at - tokenData.generation_time) === 43200;
@@ -85,14 +108,16 @@ class EnvoyToken extends EventEmitter {
 
             const tokenData = response.data;
 
-            if (!tokenData.token || !tokenData.expires_at || !tokenData.generation_time) {
-                if (this.logWarn) this.emit('warn', `Incomplete token data: ${JSON.stringify(tokenData)}`);
+            if (!tokenData?.token || !tokenData.expires_at || !tokenData.generation_time) {
+                if (this.logWarn) this.emit('warn', `Incomplete token data: ${typeof tokenData === 'string' ? `${tokenData.slice(0, 100)}...` : JSON.stringify(tokenData)}`);
                 return null;
             }
 
             return tokenData;
         } catch (error) {
-            throw new Error(`Get token error: ${error}`);
+            const getTokenError = new Error(`Get token error: ${error}`);
+            getTokenError.status = error.response?.status;
+            throw getTokenError;
         }
     }
 }
