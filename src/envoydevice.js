@@ -3986,74 +3986,40 @@ class EnvoyDevice extends EventEmitter {
                 .on('updatePowerAndEnergyData', async (powerAndEnergy, meters) => {
                     if (this.logDebug) this.emit('debug', `Update power and energy data`);
 
-                    let energyLifetimeHistory = { ts: null, pr: 0, prt: 0, pru: 0, prut: 0, cn: 0, cnt: 0, cnu: 0, cnut: 0, ct: 0, ctt: 0, ctp: 0, ctpt: 0 };
+                    // Lifetime counters at the start of today, energy today is the current counter minus this value
+                    // A key without a value is counted from the current counter, so energy today starts at 0
+                    const baselineKeys = ['pr', 'pru', 'cn', 'cnu', 'ct', 'ctp'];
+                    const energyLifetimeHistory = Object.fromEntries(baselineKeys.map(k => [k, null]));
                     let energyHistory = [];
 
                     try {
                         energyHistory = await this.loadEnergyHistory();
                         if (energyHistory.length > 0) {
-
                             const now = new Date();
+                            const todayStartUnix = Math.floor(new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000);
+                            const yesterdayStartUnix = Math.floor(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime() / 1000);
 
-                            const yesterdayStart = new Date(now);
-                            yesterdayStart.setDate(now.getDate() - 1);
-                            yesterdayStart.setHours(0, 0, 0, 0);
-
-                            const yesterdayEnd = new Date(now);
-                            yesterdayEnd.setDate(now.getDate() - 1);
-                            yesterdayEnd.setHours(23, 59, 59, 999);
-
-                            const todayStart = new Date(now);
-                            todayStart.setHours(0, 0, 0, 0);
-
-                            const yesterdayStartUnix = Math.floor(yesterdayStart.getTime() / 1000);
-                            const yesterdayEndUnix = Math.floor(yesterdayEnd.getTime() / 1000);
-                            const todayStartUnix = Math.floor(todayStart.getTime() / 1000);
-
-                            let yesterdaySnapshot = null;
-                            let todaySnapshot = null;
-
-                            // Records are in time order, only yesterday and today are needed
+                            // Records written while the Envoy or the server was not available have no values, they are skipped
+                            // The last value from yesterday is used, or the first value from today when yesterday has none
+                            const lastYesterday = {};
+                            const firstToday = {};
                             for (let i = energyHistory.length - 1; i >= 0; i--) {
                                 const item = energyHistory[i];
-
                                 if (!item || typeof item.ts !== 'number') continue;
                                 if (item.ts < yesterdayStartUnix) break;
 
-                                // OSTATNI z wczoraj (max ts)
-                                if (item.ts >= yesterdayStartUnix && item.ts <= yesterdayEndUnix) {
-                                    if (!yesterdaySnapshot || item.ts > yesterdaySnapshot.ts) {
-                                        yesterdaySnapshot = item;
-                                    }
-                                }
-
-                                // PIERWSZY z dzisiaj (min ts)
-                                if (item.ts >= todayStartUnix) {
-                                    if (!todaySnapshot || item.ts < todaySnapshot.ts) {
-                                        todaySnapshot = item;
-                                    }
+                                for (const k of baselineKeys) {
+                                    if (!this.functions.isValidValue(item[k])) continue;
+                                    if (item.ts >= todayStartUnix) firstToday[k] = item[k];
+                                    else lastYesterday[k] ??= item[k];
                                 }
                             }
 
-                            if (yesterdaySnapshot || todaySnapshot) {
-                                energyLifetimeHistory = {
-                                    ts: yesterdaySnapshot?.ts ?? todaySnapshot?.ts ?? null,
-                                    pr: yesterdaySnapshot?.pr ?? todaySnapshot?.pr ?? energyLifetimeHistory.pr,
-                                    prt: yesterdaySnapshot?.prt ?? todaySnapshot?.prt ?? energyLifetimeHistory.prt,
-                                    pru: yesterdaySnapshot?.pru ?? todaySnapshot?.pru ?? energyLifetimeHistory.pru,
-                                    prut: yesterdaySnapshot?.prut ?? todaySnapshot?.prut ?? energyLifetimeHistory.prut,
-                                    cn: yesterdaySnapshot?.cn ?? todaySnapshot?.cn ?? energyLifetimeHistory.cn,
-                                    cnt: yesterdaySnapshot?.cnt ?? todaySnapshot?.cnt ?? energyLifetimeHistory.cnt,
-                                    cnu: yesterdaySnapshot?.cnu ?? todaySnapshot?.cnu ?? energyLifetimeHistory.cnu,
-                                    cnut: yesterdaySnapshot?.cnut ?? todaySnapshot?.cnut ?? energyLifetimeHistory.cnut,
-                                    ct: yesterdaySnapshot?.ct ?? todaySnapshot?.ct ?? energyLifetimeHistory.ct,
-                                    ctt: yesterdaySnapshot?.ctt ?? todaySnapshot?.ctt ?? energyLifetimeHistory.ctt,
-                                    ctp: yesterdaySnapshot?.ctp ?? todaySnapshot?.ctp ?? energyLifetimeHistory.ctp,
-                                    ctpt: yesterdaySnapshot?.ctpt ?? todaySnapshot?.ctpt ?? energyLifetimeHistory.ctpt
-                                };
-                            }
-
-                            if (!yesterdaySnapshot && !todaySnapshot && this.logWarn) this.emit('warn', 'No energy lifetime data found for previous day or today');
+                            for (const k of baselineKeys) energyLifetimeHistory[k] = lastYesterday[k] ?? firstToday[k] ?? null;
+                            // Logged once, energy today counts from now until a record with values is saved
+                            const baselineFound = energyLifetimeHistory.pr !== null;
+                            if (!baselineFound && !this.energyBaselineWarned && this.logWarn) this.emit('warn', 'No energy lifetime data found for previous day or today, energy today counts from now');
+                            this.energyBaselineWarned = !baselineFound;
                         }
 
                     } catch (error) {
@@ -4089,8 +4055,8 @@ class EnvoyDevice extends EventEmitter {
                                     power = this.functions.isValidValue(sourceMeter.power) ? sourceMeter.power : null;
                                     powerPeak = this.functions.powerPeak(sourceMeter.power, powerPeakStored);
                                     powerPeakDetected = power > powerPeak;
-                                    energyToday = this.functions.isValidValue(sourceMeter.energyLifetime) ? sourceMeter.energyLifetime - energyLifetimeHistory.pr : null;
-                                    energyTodayUpload = this.functions.isValidValue(sourceMeter.energyLifetimeUpload) ? sourceMeter.energyLifetimeUpload - energyLifetimeHistory.pru : null;
+                                    energyToday = this.functions.isValidValue(sourceMeter.energyLifetime) ? sourceMeter.energyLifetime - (energyLifetimeHistory.pr ?? sourceMeter.energyLifetime) : null;
+                                    energyTodayUpload = this.functions.isValidValue(sourceMeter.energyLifetimeUpload) ? sourceMeter.energyLifetimeUpload - (energyLifetimeHistory.pru ?? sourceMeter.energyLifetimeUpload) : null;
                                     energyLastSevenDays = this.functions.isValidValue(sourceEnergy.energyLastSevenDays) ? sourceEnergy.energyLastSevenDays : null;
                                     energyLifetime = this.functions.isValidValue(sourceMeter.energyLifetime) ? sourceMeter.energyLifetime + this.energyProductionLifetimeOffset : null;
                                     energyLifetimeUpload = this.functions.isValidValue(sourceMeter.energyLifetimeUpload) ? sourceMeter.energyLifetimeUpload : null;
@@ -4102,8 +4068,8 @@ class EnvoyDevice extends EventEmitter {
                                     power = this.functions.isValidValue(sourceMeter.power) ? sourceMeter.power : null;
                                     powerPeak = this.functions.powerPeak(sourceMeter.power, powerPeakStored);
                                     powerPeakDetected = power < 0 ? power < powerPeak : power > powerPeak;
-                                    energyToday = this.functions.isValidValue(sourceMeter.energyLifetime) ? sourceMeter.energyLifetime - energyLifetimeHistory.cn : null;
-                                    energyTodayUpload = this.functions.isValidValue(sourceMeter.energyLifetimeUpload) ? sourceMeter.energyLifetimeUpload - energyLifetimeHistory.cnu : null;
+                                    energyToday = this.functions.isValidValue(sourceMeter.energyLifetime) ? sourceMeter.energyLifetime - (energyLifetimeHistory.cn ?? sourceMeter.energyLifetime) : null;
+                                    energyTodayUpload = this.functions.isValidValue(sourceMeter.energyLifetimeUpload) ? sourceMeter.energyLifetimeUpload - (energyLifetimeHistory.cnu ?? sourceMeter.energyLifetimeUpload) : null;
                                     energyLastSevenDays = this.functions.isValidValue(sourceEnergy.energyLastSevenDays) ? sourceEnergy.energyLastSevenDays : null;
                                     energyLifetime = this.functions.isValidValue(sourceMeter.energyLifetime) ? sourceMeter.energyLifetime + this.energyConsumptionNetLifetimeOffset : null;
                                     energyLifetimeUpload = this.functions.isValidValue(sourceMeter.energyLifetimeUpload) ? sourceMeter.energyLifetimeUpload : null;
@@ -4115,8 +4081,8 @@ class EnvoyDevice extends EventEmitter {
                                     power = this.functions.isValidValue(sourceMeter.power) ? sourceMeter.power : null;
                                     powerPeak = this.functions.powerPeak(sourceMeter.power, powerPeakStored);
                                     powerPeakDetected = power > powerPeak;
-                                    energyToday = this.functions.isValidValue(sourceMeter.energyLifetime) ? sourceMeter.energyLifetime - energyLifetimeHistory.ct : null;
-                                    energyTodayFromPv = this.functions.isValidValue(this.pv.powerAndEnergyData.consumptionTotal.energyLifetimeFromPv) ? this.pv.powerAndEnergyData.consumptionTotal.energyLifetimeFromPv - energyLifetimeHistory.ctp : null;
+                                    energyToday = this.functions.isValidValue(sourceMeter.energyLifetime) ? sourceMeter.energyLifetime - (energyLifetimeHistory.ct ?? sourceMeter.energyLifetime) : null;
+                                    energyTodayFromPv = this.functions.isValidValue(this.pv.powerAndEnergyData.consumptionTotal.energyLifetimeFromPv) ? this.pv.powerAndEnergyData.consumptionTotal.energyLifetimeFromPv - (energyLifetimeHistory.ctp ?? this.pv.powerAndEnergyData.consumptionTotal.energyLifetimeFromPv) : null;
                                     energyLastSevenDays = this.functions.isValidValue(sourceEnergy.energyLastSevenDays) ? sourceEnergy.energyLastSevenDays : null;
                                     energyLifetime = this.functions.isValidValue(sourceMeter.energyLifetime) ? sourceMeter.energyLifetime + this.energyConsumptionTotalLifetimeOffset : null;
                                     energyLifetimeFromPv = this.functions.isValidValue(sourceMeter.energyLifetime) ? sourceMeter.energyLifetime - this.pv.powerAndEnergyData.consumptionNet.energyLifetime : null;

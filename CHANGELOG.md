@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - For plugin >= v10.4.0 use Homebridge UI >= v5.13.0
 - after update to v10.0.0 and above the accessory and bridge need to be removed from the homebridge / Home.app and added again
 
+## [10.8.10] - (17.12.2026)
+
+### Changes
+
+- fixed: energy today showed the lifetime value after the Envoy or the server was not available over midnight, records without values are now skipped when the start of the day is found
+
 ## [10.8.9] - (17.12.2026)
 
 ### Changes
