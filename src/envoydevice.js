@@ -3814,7 +3814,7 @@ class EnvoyDevice extends EventEmitter {
                     if (this.logDebug) this.emit('debug', `Update acbs data`);
 
                     try {
-                        const productionCtSupported = this.feature.productionCt.acbs.supported ?? false;
+                        const productionCtSupported = this.feature.productionCt.storage.supported ?? false;
                         const updatedAcbs = await Promise.all(acbs.map(async (acb, index) => {
                             if (!acb) return null;
 
